@@ -1,0 +1,34 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>إدارة الموقع</title>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+<style>*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#10294a;color:#fff;font:16px/1.7 Tajawal,sans-serif;overflow-wrap:anywhere}
+.w{max-width:1000px;margin:auto;padding:16px}h1,h2,h3{font-family:Amiri,serif;line-height:1.4;margin:8px 0}h1{font-size:clamp(2rem,7vw,3.2rem)}
+button,input,select,textarea{font:inherit;border-radius:12px;border:1px solid #ffffff44;padding:10px 14px;background:#ffffff14;color:#fff}button{cursor:pointer}option{color:#000}
+.gold{background:#e7b53c;color:#10294a;border:0;font-weight:700}
+.panel{background:#ffffff10;border:1px solid #ffffff22;border-radius:22px;padding:16px}.item{display:block;width:100%;text-align:right;margin-top:10px}.item small{display:block;color:#f0c766}
+</style></head><body><meta name="robots" content="noindex"><style>.w{max-width:560px}form{display:grid;gap:10px}</style>
+<main class="w"><h2>إدارة موقع المؤسسة</h2><form id="form">
+<input id="k" type="password" placeholder="مفتاح GitHub (Token)" required>
+<select id="s"><option value="activities">الأنشطة والأعمال التطوعية</option><option value="initiatives">المبادرات الميدانية</option><option value="courses">الدورات</option><option value="other">الأعمال الأخرى</option></select>
+<input id="t" placeholder="العنوان" required><input id="d" type="date"><input id="p" placeholder="المكان"><textarea id="x" rows="4" placeholder="التفاصيل"></textarea>
+<label>الصور (حتى 4)<input id="f" type="file" accept="image/*" multiple></label><button class="gold" id="go">نشر</button></form>
+<p id="msg" role="status"></p><button id="show">عرض الأعمال للحذف</button> <button id="forget">نسيان المفتاح</button><div id="list"></div></main>
+<script>
+const API="https://api.github.com/repos/hdbgsk4-gif/saad-foundation/contents/",$=i=>document.getElementById(i),say=m=>$("msg").textContent=m;
+try{$("k").value=localStorage.getItem("saadKey")||""}catch(e){}
+$("forget").onclick=()=>{try{localStorage.removeItem("saadKey")}catch(e){}$("k").value=""};
+const gh=(path,body)=>fetch(API+path,{method:body?"PUT":"GET",cache:"no-store",headers:{Authorization:"Bearer "+$("k").value.trim()},body:body&&JSON.stringify(body)});
+const enc=s=>{let b="";new TextEncoder().encode(s).forEach(c=>b+=String.fromCharCode(c));return btoa(b)};
+async function load(){const r=await gh("data.json");if(r.status===404)return{items:[]};if(!r.ok)throw r.status;const j=await r.json();
+ return{sha:j.sha,items:JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(j.content.replace(/\s/g,"")),c=>c.charCodeAt(0))))}}
+async function save(items,sha){const r=await gh("data.json",{message:"update",content:enc(JSON.stringify(items)),sha});if(!r.ok)throw r.status;try{localStorage.setItem("saadKey",$("k").value.trim())}catch(e){}}
+async function shrink(file){const m=await createImageBitmap(file),r=Math.min(1,1200/Math.max(m.width,m.height)),c=document.createElement("canvas");c.width=m.width*r;c.height=m.height*r;c.getContext("2d").drawImage(m,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.8).split(",")[1]}
+const fail=e=>say("تعذّر التنفيذ (رمز "+e+"). تأكد من المفتاح وصلاحيته ومن الاتصال.");
+$("form").onsubmit=async e=>{e.preventDefault();$("go").disabled=true;say("جارٍ النشر…");
+ try{await load();const img=[],id=Date.now();
+  for(const f of [...$("f").files].slice(0,4)){const path="img/"+id+"-"+img.length+".jpg",r=await gh(path,{message:"image",content:await shrink(f)});if(!r.ok)throw r.status;img.push(path)}
+  const o=await load();o.items.unshift({id,s:$("s").value,t:$("t").value,d:$("d").value,p:$("p").value,x:$("x").value,img});await save(o.items,o.sha);
+  ["t","d","p","x","f"].forEach(i=>$(i).value="");say("تم النشر، ويظهر في الموقع بعد دقيقة أو دقيقتين.")}catch(err){fail(err)}
+ $("go").disabled=false};
+$("show").onclick=async()=>{try{const o=await load();$("list").replaceChildren(...o.items.map(i=>{const b=document.createElement("button");b.className="item";b.textContent="حذف: "+i.t;
+ b.onclick=async()=>{if(!b.dataset.ok){b.dataset.ok=1;b.textContent="اضغط مرة أخرى لتأكيد حذف: "+i.t;return}try{const n=await load();await save(n.items.filter(x=>x.id!==i.id),n.sha);b.remove();say("تم الحذف.")}catch(e){fail(e)}};return b}))}catch(e){fail(e)}};
+</script></body></html>
